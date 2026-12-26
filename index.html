@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#080b12">
+<title>MyAI Termine</title>
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;background:#080b12;color:white;
+ font-family:-apple-system,BlinkMacSystemFont,sans-serif;
+ padding:25px 18px;
+}
+header{text-align:center;padding:25px 0}
+.logo{
+ width:75px;height:75px;margin:auto;
+ border-radius:24px;
+ background:linear-gradient(135deg,#00d9ff,#554cff);
+ display:grid;place-items:center;
+ font-size:35px;box-shadow:0 0 30px #00d9ff55;
+}
+h1{font-size:29px;margin-bottom:5px}
+.sub{color:#8995a8}
+.card{
+ background:#111a28;border:1px solid #26364c;
+ border-radius:20px;padding:18px;margin:18px 0;
+}
+h2{font-size:19px}
+input{
+ width:100%;padding:16px;margin:7px 0;
+ background:#080f1b;color:white;
+ border:1px solid #34445c;border-radius:12px;
+ font-size:16px;
+}
+button{
+ border:0;border-radius:12px;padding:15px;
+ background:linear-gradient(100deg,#00cfff,#635bff);
+ color:white;font-size:16px;font-weight:600;
+ width:100%;margin-top:9px;
+}
+.secondary{background:#202d40}
+.event{
+ padding:13px;margin-top:10px;
+ background:#0b1421;border-radius:12px;
+ border-left:3px solid #00d9ff;
+}
+.small{color:#91a0b5;font-size:13px}
+#answer{color:#75e5ff;line-height:1.5}
+</style>
+</head>
+<body>
+<header>
+ <div class="logo">✦</div>
+ <h1>MyAI Termine</h1>
+ <div class="sub">Dein persönlicher KI-Assistent</div>
+</header>
+
+<div class="card">
+ <h2>✦ Was steht heute an?</h2>
+ <p class="small">Deine persönliche Terminübersicht</p>
+ <div id="events"></div>
+</div>
+
+<div class="card">
+ <h2>💬 Sprich mit MyAI</h2>
+ <input id="message" placeholder="z. B. Zahnarzt morgen um 10 Uhr">
+ <button onclick="addAppointment()">Termin hinzufügen</button>
+ <button class="secondary" onclick="speak()">🎙️ Spracheingabe</button>
+ <p id="answer"></p>
+</div>
+
+<div class="card">
+ <h2>📅 Apple Kalender</h2>
+ <p class="small">Exportiere deine Termine für Apple Kalender.</p>
+ <button class="secondary" onclick="exportCalendar()">Kalender exportieren</button>
+</div>
+
+<script>
+let appointments=JSON.parse(localStorage.getItem("myai")||"[]");
+
+function save(){
+ localStorage.setItem("myai",JSON.stringify(appointments));
+ render();
+}
+
+function addAppointment(){
+ const input=document.getElementById("message");
+ const value=input.value.trim();
+ if(!value)return;
+
+ appointments.push({
+  title:value,
+  date:new Date().toISOString()
+ });
+ save();
+ document.getElementById("answer").textContent=
+ "Termin gespeichert! Du findest ihn in deiner Übersicht.";
+ input.value="";
+}
+
+function render(){
+ const box=document.getElementById("events");
+ box.innerHTML="";
+ if(!appointments.length){
+  box.innerHTML='<p class="small">Noch keine Termine vorhanden.</p>';
+  return;
+ }
+ appointments.forEach((a,i)=>{
+  const div=document.createElement("div");
+  div.className="event";
+  const title=document.createElement("strong");
+  title.textContent=a.title;
+  const remove=document.createElement("button");
+  remove.className="secondary";
+  remove.textContent="Löschen";
+  remove.onclick=()=>{
+   appointments.splice(i,1);save();
+  };
+  div.append(title,remove);
+  box.appendChild(div);
+ });
+}
+
+function speak(){
+ const Speech=window.SpeechRecognition||window.webkitSpeechRecognition;
+ if(!Speech){
+  document.getElementById("answer").textContent=
+  "Spracheingabe wird von diesem Browser nicht unterstützt.";
+  return;
+ }
+ const rec=new Speech();
+ rec.lang="de-DE";
+ rec.onresult=e=>{
+  document.getElementById("message").value=
+  e.results[0][0].transcript;
+ };
+ rec.start();
+}
+
+function exportCalendar(){
+ if(!appointments.length){
+  alert("Du hast noch keine Termine.");
+  return;
+ }
+ let ics="BEGIN:VCALENDAR\r\nVERSION:2.0\r\n";
+ appointments.forEach(a=>{
+  const date=new Date(a.date);
+  const stamp=date.toISOString().replace(/[-:]/g,"").split(".")[0]+"Z";
+  ics+="BEGIN:VEVENT\r\n";
+  ics+="DTSTART:"+stamp+"\r\n";
+  ics+="SUMMARY:"+a.title.replace(/[,;]/g," ")+"\r\n";
+  ics+="END:VEVENT\r\n";
+ });
+ ics+="END:VCALENDAR";
+ const file=new Blob([ics],{type:"text/calendar"});
+ const url=URL.createObjectURL(file);
+ const link=document.createElement("a");
+ link.href=url;link.download="MyAI-Termine.ics";
+ link.click();
+ URL.revokeObjectURL(url);
+}
+render();
+</script>
+</body>
+</html>
